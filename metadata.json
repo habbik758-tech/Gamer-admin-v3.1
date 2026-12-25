@@ -1,0 +1,6 @@
+{
+  "name": "BattleZone Admin Panel",
+  "description": "Esports tournament operations dashboard for managing Free Fire matches, room credentials, player bans, UPI withdrawals, and rules.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

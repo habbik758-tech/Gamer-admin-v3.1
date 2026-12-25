@@ -1,0 +1,97 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>BattleZone admin panel</title>
+<meta name="claude:search" content="BattleZone admin panel demo for a Free Fire tournament app. Create matches, set Room ID and password, declare results, ban players, approve withdrawals and edit rules. Dark esports dashboard.">
+<style>
+:root{color-scheme:dark;--bg:#0B0F19;--card:#151B2B;--line:#263049;--red:#FF3B5C;--gold:#FFC53D;--text:#EEF2FF;--mut:#8B95AD;--green:#34D399}
+body{background:var(--bg);color:var(--text);font:14px/1.4 system-ui,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding-block:16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
+h1{font-size:20px;font-style:italic;font-weight:900;margin:0;letter-spacing:1px}h1 b{color:var(--red)}h2{font-size:17px;margin:6px 0 0}
+nav,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+button,input,select,textarea{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:9px 12px;min-width:0}
+button{cursor:pointer;font-weight:700}button.p{background:var(--red);border-color:var(--red);color:#fff}button.g{background:var(--gold);border-color:var(--gold);color:#1a1300}
+nav button.on{background:var(--red);border-color:var(--red)}
+label{display:grid;gap:4px;color:var(--mut);font-size:12px}textarea{min-height:150px;resize:vertical}
+.mut{color:var(--mut);font-size:12px}.num{font-size:26px;font-weight:900;color:var(--gold)}.ok{color:var(--green)}.bad{color:var(--red)}
+#msg{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:500px;margin:auto;background:var(--line);padding:12px;border-radius:10px}
+</style>
+<div class="wrap"><h1>BATTLE<b>ZONE</b> ADMIN</h1><nav id="nav"></nav><main id="main" style="display:grid;gap:12px"></main><div class="mut">Demo data hai. Ye user app se abhi juda nahi hai.</div></div>
+<div id="msg" role="status" hidden></div>
+<script>
+const KEY='bz-admin-v1';
+const seed=()=>({
+ matches:[{id:1,title:'Friday Night Squad',mode:'Squad',map:'Bermuda',prize:2000,fee:50,time:'2026-12-18T21:00',slots:48,joined:36,room:'',pass:'',winner:'',done:false},
+  {id:2,title:'Solo Rush',mode:'Solo',map:'Purgatory',prize:800,fee:20,time:'2026-12-19T18:00',slots:48,joined:21,room:'',pass:'',winner:'',done:false}],
+ players:[{id:1,ign:'VIPER•OP',uid:'2847561930',wins:540,banned:false},{id:2,ign:'ShadowYT',uid:'1938475621',wins:320,banned:false},{id:3,ign:'NoScope07',uid:'3029184756',wins:90,banned:false}],
+ pay:[{id:1,pid:1,amt:200,upi:'viper@bank',st:'Pending',ref:''},{id:2,pid:2,amt:100,upi:'shadow@bank',st:'Pending',ref:''}],
+ wa:'910000000000',rules:'1. Hack ya mod use karne par permanent ban.\n2. Teaming mana hai.\n3. Room ID kisi ko share na karein.'});
+let d;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}d=d||seed();
+let tab='Dashboard',edit=null,ask='',q='',logged=false,timer;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
+function toast(t){const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(timer);timer=setTimeout(()=>m.hidden=true,3000)}
+const btn=(a,id,label,cls='')=>`<button type="button" class="${cls}" data-a="${a}" data-id="${id}">${ask===a+id?'Pakka? Dobara dabayein':label}</button>`;
+const inp=(id,label,v='',type='text')=>`<label>${label}<input id="${id}" type="${type}" value="${esc(v)}"></label>`;
+const player=id=>d.players.find(p=>p.id===id);
+
+const views={
+Dashboard(){const p=d.pay.filter(x=>x.st==='Pending');return `<div class="grid">${[
+ ['Aane wale matches',d.matches.filter(m=>!m.done).length],['Players',d.players.length],['Pending withdrawal',p.length],['Dene wali rakam','₹'+p.reduce((s,x)=>s+x.amt,0)]]
+ .map(([k,v])=>`<div class="card"><div class="num">${v}</div><div class="mut">${k}</div></div>`).join('')}</div>`},
+Matches(){const e=d.matches.find(m=>m.id===edit)||{};
+ const opt=(list,v)=>list.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('');
+ return `<div class="card"><h2>${edit?'Match badlein':'Naya match banayein'}</h2><div class="grid">
+ ${inp('title','Match ka naam',e.title)}<label>Mode<select id="mode">${opt(['Solo','Duo','Squad','Clash Squad'],e.mode)}</select></label>
+ <label>Map<select id="map">${opt(['Bermuda','Purgatory','Kalahari','Alpine','Nexterra'],e.map)}</select></label>
+ ${inp('time','Date aur time',e.time,'datetime-local')}${inp('prize','Prize (₹)',e.prize,'number')}${inp('fee','Entry fee (₹, free ke liye 0)',e.fee??0,'number')}${inp('slots','Slots',e.slots??48,'number')}</div>
+ <div class="row">${btn('saveMatch','',edit?'Save karein':'Match banayein','p')}${edit?btn('cancelEdit','','Cancel'):''}</div></div>
+ ${d.matches.map(m=>`<div class="card"><div><b>${esc(m.title)}</b> <span class="mut">${m.mode} • ${m.map} • ${esc(m.time.replace('T',' '))}</span></div>
+ <div class="mut">Prize ₹${m.prize} • Entry ₹${m.fee} • ${m.joined}/${m.slots} joined</div>
+ ${m.done?`<div class="ok">Result: ${esc(m.winner)} jeeta</div>`:`
+ <div class="grid">${inp('room'+m.id,'Room ID',m.room)}${inp('pass'+m.id,'Password',m.pass)}</div>
+ <div class="row">${btn('room',m.id,'Room bhejein','g')}${btn('edit',m.id,'Edit')}${btn('del',m.id,'Match hatayein')}</div>
+ <div class="row"><select id="win${m.id}" aria-label="Winner"><option value="">Winner chunein</option>${d.players.filter(p=>!p.banned).map(p=>`<option value="${p.id}">${esc(p.ign)}</option>`).join('')}</select>${btn('result',m.id,'Result dein','p')}</div>`}</div>`).join('')}`},
+Players(){return `${inp('q','Naam ya UID se dhoondein',q)}${d.players.filter(p=>(p.ign+p.uid).toLowerCase().includes(q.toLowerCase())).map(p=>`<div class="card"><div><b>${esc(p.ign)}</b> <span class="mut">UID ${p.uid}</span> ${p.banned?'<span class="bad">BANNED</span>':''}</div><div class="mut">Winnings ₹${p.wins}</div><div class="row">${btn('ban',p.id,p.banned?'Unban':'Ban karein')}</div></div>`).join('')}`},
+Withdrawals(){return d.pay.map(x=>{const p=player(x.pid);return `<div class="card"><div><b>₹${x.amt}</b> • ${esc(p.ign)} <span class="mut">${esc(x.upi)}</span></div>
+ <div class="${x.st==='Paid'?'ok':x.st==='Rejected'?'bad':'mut'}">${x.st}${x.ref?' • UTR '+esc(x.ref):''}</div>
+ ${x.st==='Pending'?`${inp('ref'+x.id,'Pehle apne UPI app se paise bhejein, phir UTR number likhein')}<div class="row">${btn('paid',x.id,'Paid mark karein','g')}${btn('reject',x.id,'Reject')}</div>`:''}</div>`}).join('')},
+Settings(){return `<div class="card">${inp('wa','WhatsApp support number (91 ke saath)',d.wa)}<label>Rules<textarea id="rules">${esc(d.rules)}</textarea></label><div class="row">${btn('settings','','Save karein','p')}${btn('reset','','Demo data reset')}</div></div>`}
+};
+function render(){
+ if(!logged){$('#nav').innerHTML='';$('#main').innerHTML=`<div class="card">${inp('pin','Admin PIN (demo: 1234)','','password')}${btn('login','','Login','p')}</div>`;return}
+ $('#nav').innerHTML=Object.keys(views).map(n=>`<button type="button" data-tab="${n}" class="${n===tab?'on':''}">${n}</button>`).join('');
+ $('#main').innerHTML=views[tab]();
+}
+const val=id=>$('#'+id).value.trim();
+const actions={
+ login(){if(val('pin')!=='1234')return toast('PIN galat hai.'),false;logged=true},
+ saveMatch(){const m={title:val('title'),mode:val('mode'),map:val('map'),time:val('time'),prize:+val('prize'),fee:+val('fee'),slots:+val('slots')};
+  const old=d.matches.find(x=>x.id===edit);
+  if(!m.title||!m.time||!(m.prize>=0)||!(m.fee>=0)||!(m.slots>0))return toast('Naam, time, prize aur slots sahi bharein.'),false;
+  if(old&&m.slots<old.joined)return toast('Slots joined players se kam nahi ho sakte.'),false;
+  if(old)Object.assign(old,m);else d.matches.push({...m,id:Date.now(),joined:0,room:'',pass:'',winner:'',done:false});
+  edit=null;toast('Match save ho gaya.')},
+ edit(id){edit=id;setTimeout(()=>scrollTo(0,0))},
+ cancelEdit(){edit=null},
+ del(id){d.matches=d.matches.filter(m=>m.id!==id);if(edit===id)edit=null;toast('Match hata diya.')},
+ room(id){const r=val('room'+id),p=val('pass'+id);if(!r||!p)return toast('Room ID aur Password dono likhein.'),false;Object.assign(d.matches.find(m=>m.id===id),{room:r,pass:p});toast('Room details save ho gaye (demo).')},
+ result(id){const p=player(+val('win'+id)),m=d.matches.find(x=>x.id===id);if(!p)return toast('Pehle winner chunein.'),false;p.wins+=m.prize;m.winner=p.ign;m.done=true;toast('₹'+m.prize+' winnings me jud gaye.')},
+ ban(id){const p=player(id);p.banned=!p.banned},
+ paid(id){const r=val('ref'+id);if(!/^\d{12}$/.test(r))return toast('12 digit ka UTR number likhein.'),false;Object.assign(d.pay.find(x=>x.id===id),{st:'Paid',ref:r})},
+ reject(id){const x=d.pay.find(x=>x.id===id);x.st='Rejected';player(x.pid).wins+=x.amt;toast('Rakam player ko wapas jud gayi.')},
+ settings(){if(!/^91\d{10}$/.test(val('wa')))return toast('Number 91 ke saath 12 digit ka likhein.'),false;d.wa=val('wa');d.rules=val('rules');toast('Save ho gaya.')},
+ reset(){d=seed();edit=null}
+};
+const risky=['del','result','ban','paid','reject','reset'];
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.tab){tab=b.dataset.tab;ask='';edit=null;return render()}
+ const a=b.dataset.a;if(!a)return;const id=b.dataset.id;
+ if(risky.includes(a)&&ask!==a+id){ask=a+id;b.textContent='Pakka? Dobara dabayein';return}
+ ask='';if(actions[a](id?+id:'')===false)return;save();render()});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;render();const i=$('#q');i.focus();i.setSelectionRange(q.length,q.length)}});
+render();
+</script>
+
+</body></html>
